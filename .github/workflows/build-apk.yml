@@ -41,6 +41,18 @@ jobs:
         with:
           gradle-version: '8.11.1'
 
+      - name: Diagnosticar archivos XML
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libxml2-utils
+          echo "Archivos XML encontrados:"
+          find . -type f -name "*.xml" -print
+          echo "Validando XML:"
+          find . -type f -name "*.xml" -print0 | while IFS= read -r -d '' file; do
+            echo "Revisando: $file"
+            xmllint --noout "$file" || exit 1
+          done
+
       - name: Compilar APK
         run: gradle assembleDebug --stacktrace --info
 
