@@ -1,4 +1,3 @@
-
 package com.imagenai.app
 
 import android.graphics.Bitmap
