@@ -2,6 +2,9 @@ package com.imagenai.app
 
 import android.graphics.Bitmap
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.util.Base64
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.Image
@@ -11,7 +14,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
@@ -19,11 +21,8 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.json.JSONObject
-import java.io.BufferedReader
-import java.io.InputStreamReader
 import java.net.HttpURLConnection
 import java.net.URL
-import android.util.Base64
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -37,6 +36,10 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 fun ImagenAI() {
+    val mainHandler = remember {
+        Handler(Looper.getMainLooper())
+    }
+
     var prompt by remember { mutableStateOf("") }
     var style by remember { mutableStateOf("Realista") }
     var message by remember {
@@ -74,7 +77,7 @@ fun ImagenAI() {
             )
 
             Text(
-                "Motor conectado: Local Dream",
+                "Motor: Local Dream",
                 color = Color.LightGray
             )
 
@@ -118,20 +121,25 @@ fun ImagenAI() {
                         generatedImage = null
                         message = "Conectando con Local Dream..."
 
+                        val currentPrompt = prompt
+                        val currentStyle = style
+
                         Thread {
                             try {
                                 val result = generateImage(
-                                    prompt = prompt,
-                                    style = style
+                                    currentPrompt,
+                                    currentStyle
                                 )
 
-                                runOnUiThread {
+                                mainHandler.post {
                                     generatedImage = result
-                                    message = "¡Imagen generada correctamente!"
+                                    message =
+                                        "¡Imagen generada correctamente!"
                                     generating = false
                                 }
+
                             } catch (e: Exception) {
-                                runOnUiThread {
+                                mainHandler.post {
                                     message =
                                         "Error: ${e.message ?: "No se pudo generar la imagen"}"
                                     generating = false
@@ -254,74 +262,55 @@ private fun generateImage(
             throw Exception(errorText)
         }
 
-        val reader = BufferedReader(
-            InputStreamReader(connection.inputStream)
-        )
-
         var result: Bitmap? = null
 
-        reader.use { input ->
-            var line: String?
+        connection.inputStream.bufferedReader().use { reader ->
+            while (true) {
+                val currentLine = reader.readLine() ?: break
 
-            while (input.readLine().also {
-                    line = it
-                } != null) {
+                if (!currentLine.startsWith("data:")) {
+                    continue
+                }
 
-                val currentLine = line ?: continue
+                val jsonText = currentLine
+                    .removePrefix("data:")
+                    .trim()
 
-                if (currentLine.startsWith("data:")) {
-                    val jsonText = currentLine
-                        .removePrefix("data:")
-                        .trim()
+                if (jsonText.isEmpty()) {
+                    continue
+                }
 
-                    if (jsonText.isEmpty()) continue
+                val data = JSONObject(jsonText)
 
-                    val data = JSONObject(jsonText)
+                when (data.optString("type")) {
+                    "progress" -> {
+                        // La generación continúa.
+                    }
 
-                    when (data.optString("type")) {
+                    "complete" -> {
+                        result = decodeRawImage(
+                            data.getString("image"),
+                            data.getInt("width"),
+                            data.getInt("height"),
+                            data.optInt("channels", 3)
+                        )
+                        break
+                    }
 
-                        "progress" -> {
-                            // El motor continúa generando.
-                        }
-
-                        "complete" -> {
-                            val encodedImage =
-                                data.getString("image")
-
-                            val width =
-                                data.getInt("width")
-
-                            val height =
-                                data.getInt("height")
-
-                            val channels =
-                                data.optInt("channels", 3)
-
-                            result = decodeRawImage(
-                                encodedImage,
-                                width,
-                                height,
-                                channels
+                    "error" -> {
+                        throw Exception(
+                            data.optString(
+                                "message",
+                                "Error del motor IA"
                             )
-
-                            break
-                        }
-
-                        "error" -> {
-                            throw Exception(
-                                data.optString(
-                                    "message",
-                                    "Error del motor IA"
-                                )
-                            )
-                        }
+                        )
                     }
                 }
             }
         }
 
         return result ?: throw Exception(
-            "El motor no devolvió una imagen. Verificá que Local Dream siga abierto y el modelo esté cargado."
+            "El motor no devolvió una imagen. Comprueba que Local Dream esté abierto."
         )
 
     } finally {
@@ -336,9 +325,7 @@ private fun decodeRawImage(
     channels: Int
 ): Bitmap {
 
-    if (width <= 0 || height <= 0 ||
-        channels != 3
-    ) {
+    if (width <= 0 || height <= 0 || channels != 3) {
         throw Exception("Formato de imagen no compatible.")
     }
 
