@@ -1,6 +1,7 @@
 
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.imagenai.app">
 
     <application
         android:allowBackup="false"
@@ -9,7 +10,7 @@
         android:theme="@android:style/Theme.Material.NoActionBar">
 
         <activity
-            android:name=".MainActivity"
+            android:name="com.imagenai.app.MainActivity"
             android:exported="true">
 
             <intent-filter>
@@ -20,5 +21,4 @@
         </activity>
 
     </application>
-
 </manifest>
