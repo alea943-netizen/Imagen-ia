@@ -3,10 +3,13 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="com.imagenai.app">
 
+    <uses-permission android:name="android.permission.INTERNET" />
+
     <application
         android:allowBackup="false"
         android:label="Imagen AI"
         android:supportsRtl="true"
+        android:usesCleartextTraffic="false"
         android:theme="@android:style/Theme.Material.NoActionBar">
 
         <activity
@@ -19,6 +22,5 @@
             </intent-filter>
 
         </activity>
-
     </application>
 </manifest>
